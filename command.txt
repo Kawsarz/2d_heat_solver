@@ -1,0 +1,99 @@
+cd ~/2d_heat_solver && chmod +x scripts/build.sh && ./scripts/build.sh && ./build/heat_solver_serial
+cd ~/2d_heat_solver/visualization
+ python3 plot_results.py
+
+cd ~/2d_heat_solver && chmod +x scripts/*.sh && ./scripts/build_mpi.sh && ./scripts/test_parallel.sh
+ cd ~/2d_heat_solver/visualization
+ python3 plot_results_mpi.py
+ 
+ cd ~/2d_heat_solver && chmod +x scripts/*.sh && ./scripts/build_mpi_nonblocking.sh && ./scripts/test_parallel_nonblocking.sh
+ cd ~/2d_heat_solver/visualization
+ python3 plot_results_mpi_nonblocking.py
+ 
+mpic++ -std=c++11 -O2 src/dirichletVSneuman.cpp src/heat_solver_mpi_nonblocking.cpp -o build/dirichletVSneuman
+mpirun -np 4 ./build/dirichletVSneuman dirichlet
+mpirun -np 4 ./build/dirichletVSneuman neumann
+cd visualization
+python3 analysis.py
+python3 visual_check.py
+-------------------------
+run on many pc
+Here’s a clear step-by-step summary to set up and run MPI between two (or more) VMs using a bridged network:
+Step 1: Set up bridged network
+Ensure both VMs are on the same network (check with ip a).
+The master VM must be able to ping the other VM(s):
+ping 10.100.100.101
+Step 2: Test SSH connectivity
+From master VM:
+ssh progparallele@10.100.100.101
+If it asks for a password and logs in, SSH works.
+Step 3: (Optional but recommended) Passwordless SSH
+On master VM, generate SSH keys:
+ssh-keygen -t rsa
+Press Enter for defaults, leave passphrase empty.
+Copy key to friend’s VM:
+ssh-copy-id progparallele@10.100.100.101
+Enter password once.
+Test passwordless login:
+ssh progparallele@10.100.100.101
+Should log in without asking for password.
+Step 4: Prepare MPI hosts file
+On master VM, create hosts file (~/hosts):
+10.100.100.100 slots=2
+10.100.100.101 slots=2
+Adjust slots according to the number of processes you want per VM.
+Add more lines if you have more VMs.
+Step 5: Copy MPI program to all VMs
+Compile program on master VM:
+chmod +x scripts/*.sh
+Copy program and build folder to friend’s VM:
+scp -r ~/Desktop/2d_heat_solver/* progparallele@10.100.100.101:~/Desktop/2d_heat_solver/
+scp -r build/ progparallele@10.100.100.101:~/Desktop/2d_heat_solver/
+Verify files on friend’s VM:
+ssh progparallele@10.100.100.101 "ls -l ~/Desktop/2d_heat_solver/build/"
+Step 6: Run MPI program
+On master VM:
+mpirun -np 4 --hostfile ~/hosts -x DISPLAY= -x XAUTHORITY= ~/Desktop/2d_heat_solver/build/heat_solver_mpi
+-np 4 → total number of MPI processes across all hosts.
+-x DISPLAY= -x XAUTHORITY= → prevents GUI/X issues (optional).
+The program will launch processes across master and friend’s VM.
+✅ Tips for multiple VMs:
+Make sure all VMs have the same folder structure.
+Test SSH for every VM from master VM.
+Use hostname in your MPI code to confirm which process runs on which VM.
+If you want, I can make a visual diagram of the 4-VM MPI setup showing master, slaves, and process distribution—it makes it easier to follow.
+Do you want me to do that?
+ 
+sudo ip addr del 192.168.1.166/24 dev enp0s3
+ --------------------------------
+ 
+ mpirun --oversubscribe -np 1 ./build/dirichletVSneuman dirichlet > output/strong_1.txt
+mpirun --oversubscribe -np 2 ./build/dirichletVSneuman dirichlet > output/strong_2.txt
+mpirun --oversubscribe -np 4 ./build/dirichletVSneuman dirichlet > output/strong_4.txt
+mpirun --oversubscribe -np 8 ./build/dirichletVSneuman dirichlet > output/strong_8.txt
+mpirun --oversubscribe -np 16 ./build/dirichletVSneuman dirichlet > output/strong_16.txt
+------------------------------
+change nx and ny to 200 then
+mpic++ -std=c++11 -O2 src/dirichletVSneuman.cpp src/heat_solver_mpi_nonblocking.cpp -o build/dirichletVSneuman
+
+mpirun --oversubscribe -np 1 ./build/dirichletVSneuman dirichlet > output/weak_1.txt
+
+then change nx and ny to 400 then recompile then 
+
+mpirun --oversubscribe -np 4 ./build/dirichletVSneuman dirichlet > output/weak_4.txt
+
+then change nx and ny to 800 then recompile then 
+
+mpirun --oversubscribe -np 16 ./build/dirichletVSneuman dirichlet > output/weak_16.txt
+---------------------
+TO RUN WITH OPENGL
+mpic++ -std=c++17 \
+    src/heat_solver_mpi_visual.cpp \
+    src/heat_solver_mpi_nonblocking.cpp \
+    visualizer/visualizer_opengl.cpp \
+    -lglut -lGLU -lGL \
+    -o build/heat_vis
+
+mpirun --oversubscribe -np 4 ./build/heat_vis
+
+
